@@ -471,11 +471,11 @@ mod tests {
 
     #[test]
     fn plain_http_is_refused_except_to_this_machine() {
-        assert!(require_tls("https://app.everruns.com/api/v1/agents/a").is_ok());
+        assert!(require_tls("https://everruns.example.com/api/v1/agents/a").is_ok());
         assert!(require_tls("http://127.0.0.1:8080/x").is_ok());
         assert!(require_tls("http://localhost/x").is_ok());
         assert!(require_tls("http://[::1]:9/x").is_ok());
-        assert!(require_tls("http://app.everruns.com/x").is_err());
+        assert!(require_tls("http://everruns.example.com/x").is_err());
         assert!(require_tls("ftp://localhost/x").is_err());
     }
 

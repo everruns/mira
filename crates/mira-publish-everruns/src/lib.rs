@@ -31,13 +31,14 @@ use mira::run::RunMeta;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-/// Default everruns API base when none is configured.
-pub const DEFAULT_API_URL: &str = "https://app.everruns.com/api";
+/// Default everruns API base when none is configured: a local install from
+/// `everruns docker up`, the same default as the everruns CLI.
+pub const DEFAULT_API_URL: &str = "http://localhost:9300/api";
 
 /// Resolved everruns connection: where to POST and how to authenticate.
 #[derive(Clone, Debug)]
 pub struct EverrunsTarget {
-    /// API base, e.g. `https://app.everruns.com/api` (no trailing `/v1`).
+    /// API base, e.g. `http://localhost:9300/api` (no trailing `/v1`).
     pub base_url: String,
     /// Personal access token (`evr_pat_…`), sent as `Authorization: Bearer`.
     pub api_key: String,
