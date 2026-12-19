@@ -29,6 +29,7 @@ Public entry: [Evaluation coverage, comparisons, and grader calibration](https:/
 
 ### Changed
 
+- `mira publish everruns` defaults to a local Everruns (`http://localhost:9300/api`, what `everruns docker up` serves) instead of the retired demo instance, matching the everruns CLI. Set `EVERRUNS_API_URL` or sign in with `everruns login` for any other install.
 - Everruns publishing and authentication preflight use the canonical `/api/v1/platform/` management namespace. Hosted Agent Execution API URLs are unchanged.
 
 - Dependency refresh: `reqwest` 0.13 (judges and publishing; TLS still rustls with the OS trust store), `indicatif` 0.18, `toml` 1, plus a lockfile update to the latest compatible releases. TypeScript SDK builds with TypeScript 7; CI runs Node 24.

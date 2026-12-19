@@ -158,12 +158,12 @@ usage and cost, plus the raw events).
 ```rust
 use mira_publish_everruns::HostedAgent;
 
-// EVERRUNS_AGENT_URL (e.g. https://app.everruns.com/api/v1/channels/chan_…)
+// EVERRUNS_AGENT_URL (e.g. https://everruns.example.com/api/v1/channels/chan_…)
 // and EVERRUNS_AGENT_KEY (an agent key or a personal access token).
 let subject = HostedAgent::from_env()?
     // A hosted agent runs its own model. For a model matrix, point each
     // target at an agent configured with that model.
-    .route("openai/gpt-6.2-sol", "https://app.everruns.com/api/v1/channels/chan_sol");
+    .route("openai/gpt-6.2-sol", "https://everruns.example.com/api/v1/channels/chan_sol");
 ```
 
 A turn the agent failed counts against the agent. A refused request, a dropped
