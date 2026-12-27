@@ -21,12 +21,13 @@ members = [
 [workspace.package]
 version = "0.5.0"
 edition = "2024"
-rust-version = "1.85"
+# Oldest Rust the light crates build with (sha2 0.11 needs 1.88); checked by
+# CI's MSRV job. mira-everruns overrides it: the everruns runtime needs more.
+rust-version = "1.88"
 license = "MIT"
 authors = ["Mykhailo Chalyi <mike@chaliy.name>", "Everruns"]
 repository = "https://github.com/everruns/mira"
 homepage = "https://everruns.com"
-documentation = "https://docs.rs/mira-eval"
 keywords = ["eval", "agentic", "llm", "agent", "everruns"]
 categories = ["development-tools::testing", "command-line-utilities"]
 
@@ -38,8 +39,6 @@ mira-eval = { version = "0.5.0", path = "crates/mira-eval" }
 mira-macros = { version = "0.5.0", path = "crates/mira-macros" }
 # everruns runtime adapter (used by the examples crate for the llmsim example).
 mira-everruns = { version = "0.5.0", path = "crates/mira-everruns" }
-# LLM-as-judge scorers backed by real providers (OpenAI, Anthropic).
-mira-judge = { version = "0.5.0", path = "crates/mira-judge" }
 # Publish saved runs to everruns (host/viewer for external eval results).
 mira-publish-everruns = { version = "0.5.0", path = "crates/mira-publish-everruns" }
 
@@ -68,7 +67,7 @@ toml = "1"
 inventory = "0.3"
 
 # Proc-macro toolchain (used by mira-macros).
-syn = "2"
+syn = "3"
 quote = "1"
 proc-macro2 = "1"
 
@@ -76,8 +75,8 @@ proc-macro2 = "1"
 # `everruns` is the application-facing facade (Agent/Engine/Session); the
 # adapter reads the canonical event envelope back into `everruns-core`'s typed
 # `Event` for the ATIF fold. Provider drivers are opted into per crate.
-everruns = { version = "0.53", default-features = false }
-everruns-core = "0.53"
+everruns = { version = "0.55", default-features = false }
+everruns-core = "0.55"
 
 # HTTP client for provider-backed judge scorers (mira-judge). rustls keeps the
 # build free of a system OpenSSL dependency; its platform verifier trusts the

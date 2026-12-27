@@ -154,11 +154,13 @@ where
 /// `default_launcher` when no flag picks one); explicit launch flags override the
 /// matching fields, mirroring how `--preset` composes with selection flags.
 ///
-/// The launch mode (`cmd` | `bin` | `example` | `uv` | `python` | `python3`) is
+/// The launch mode (`script` | `cmd` | `bin` | `example` | `uv` | `python` | `python3`) is
 /// mutually exclusive; `package` and `manifest_path` modify a cargo bin/example
 /// launch.
 ///
 /// ```toml
+/// default_launcher = "single"   # top-level: must precede every [section]
+///
 /// [launchers.single]
 /// script = "study.rs"      # a single-file Rust study (cargo-script frontmatter)
 ///
@@ -168,8 +170,6 @@ where
 ///
 /// [launchers.py]
 /// python3 = "study.py"     # python3 study.py (a polyglot study)
-///
-/// default_launcher = "single"
 /// ```
 #[derive(Debug, Default, Clone, Deserialize)]
 pub struct LauncherConfig {

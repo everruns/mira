@@ -32,6 +32,6 @@ serde_json.workspace = true
 # Validates real serialized messages against the committed schema (draft 2020-12).
 # No default features: the schema is self-contained ($defs only), so we don't
 # need the HTTP/file reference resolvers (and their reqwest/TLS dep tree).
-jsonschema = { version = "0.26", default-features = false }
+jsonschema = { version = "0.67", default-features = false }
 serde.workspace = true
 serde_json.workspace = true

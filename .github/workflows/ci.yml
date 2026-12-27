@@ -20,14 +20,14 @@ jobs:
     name: Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
 
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Check formatting
         run: cargo fmt --all -- --check
@@ -40,27 +40,57 @@ jobs:
         env:
           RUSTDOCFLAGS: "-D warnings"
 
+  # `rust-version` is what users' cargo resolves against, so build with exactly
+  # that toolchain. Dependency updates can raise it silently.
+  msrv:
+    name: MSRV
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The nested cargo calls would otherwise follow rust-toolchain.toml.
+      - name: Install the declared minimum Rust versions
+        run: |
+          core=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)
+          everruns=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' crates/mira-everruns/Cargo.toml)
+          rustup toolchain install "$core" "$everruns" --profile minimal --no-self-update
+          echo "CORE=$core" >> "$GITHUB_ENV"
+          echo "EVERRUNS=$everruns" >> "$GITHUB_ENV"
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Core crates build on the workspace MSRV
+        run: cargo "+$CORE" check --locked -p mira-eval -p mira-cli -p mira-judge -p mira-publish-everruns
+
+      - name: mira-everruns builds on its MSRV
+        run: cargo "+$EVERRUNS" check --locked -p mira-everruns
+
   audit:
     name: Audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: License & source check (cargo-deny)
-        uses: EmbarkStudios/cargo-deny-action@bb137d7af7e4fb67e5f82a49c4fce4fad40782fe # v2
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
-          command: check licenses sources bans
+          command: check advisories licenses sources bans
 
   test:
     name: Test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Skill installer copies every skill file
+        run: |
+          (cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/skills.sh" --local)
+          diff -r skills/mira "$RUNNER_TEMP/.claude/skills/mira"
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       # The committed JSON Schema under schema/ is generated from the protocol
       # types; fail if a protocol change landed without regenerating it. The
@@ -88,12 +118,12 @@ jobs:
     name: Examples
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       # Drive each bundled example study through the host CLI end-to-end. These
       # run fully offline against the `sim` model — no API keys, must stay green.
@@ -120,9 +150,9 @@ jobs:
           cargo run -q -p mira-cli -- run --study-cmd "python3 examples/greet-python/study.py"
 
       - name: Set up Node
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: "26"
 
       # The TypeScript polyglot example imports the SDK's build, so build it first.
       - name: Build the TypeScript SDK
@@ -147,10 +177,10 @@ jobs:
     name: SDKs
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python
-        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
 
@@ -167,9 +197,9 @@ jobs:
           cd sdks/python && python3 -m pytest -q
 
       - name: Set up Node
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: "26"
 
       - name: Install TypeScript SDK deps
         run: cd sdks/typescript && npm ci
@@ -189,12 +219,13 @@ jobs:
   check:
     name: Check
     if: always()
-    needs: [lint, audit, test, examples, sdks]
+    needs: [lint, msrv, audit, test, examples, sdks]
     runs-on: ubuntu-latest
     steps:
       - name: Verify all jobs passed
         run: |
           if [[ "${{ needs.lint.result }}" != "success" ]] || \
+             [[ "${{ needs.msrv.result }}" != "success" ]] || \
              [[ "${{ needs.audit.result }}" != "success" ]] || \
              [[ "${{ needs.test.result }}" != "success" ]] || \
              [[ "${{ needs.examples.result }}" != "success" ]] || \

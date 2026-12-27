@@ -24,7 +24,7 @@ therefore stays green: every judge case is simply N/A.
 response plus its tool calls, or the full picture including operational metrics
 (tokens, cost, latency). Pick the narrowest surface the rubric needs.
 
-See the runnable [`examples/llm_judge`](https://github.com/everruns/mira/tree/main/examples/llm_judge)
+See the runnable [`examples/llm_judge.rs`](https://github.com/everruns/mira/blob/main/examples/llm_judge.rs)
 for a full wiring alongside deterministic scorers. Licensed under MIT.
 
 `Include::Transcript` and `Full` include structured ATIF steps, arguments, and

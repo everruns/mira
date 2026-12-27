@@ -32,10 +32,18 @@ Public entry: [Evaluation coverage, comparisons, and grader calibration](https:/
 - `mira publish everruns` defaults to a local Everruns (`http://localhost:9300/api`, what `everruns docker up` serves) instead of the retired demo instance, matching the everruns CLI. Set `EVERRUNS_API_URL` or sign in with `everruns login` for any other install.
 - Everruns publishing and authentication preflight use the canonical `/api/v1/platform/` management namespace. Hosted Agent Execution API URLs are unchanged.
 
-- Dependency refresh: `reqwest` 0.13 (judges and publishing; TLS still rustls with the OS trust store), `indicatif` 0.18, `toml` 1, plus a lockfile update to the latest compatible releases. TypeScript SDK builds with TypeScript 7; CI runs Node 24.
-- **Breaking (`mira-everruns`):** moves from the deprecated `everruns-runtime` to the Everruns Framework (`everruns` 0.53). The `RuntimeSubject` factory now returns an `everruns::Session` instead of `(InProcessRuntime, SessionId)`, and `target_to_resolved` is replaced by `target_to_model`, which maps a provider `Target` to a live `everruns::Model`. Folded trajectories are stamped `everruns`/`0.53` and now carry the model name the session reports.
+- Minimum supported Rust is 1.88 for the core crates (was declared as 1.85, which their dependencies no longer build on) and 1.100 for `mira-everruns`, whose `everruns` dependency moves to 0.55. CI now builds on both.
+
+- Dependency refresh: `reqwest` 0.13 (judges and publishing; TLS still rustls with the OS trust store), `indicatif` 0.18, `toml` 1, plus a lockfile update to the latest compatible releases. TypeScript SDK builds with TypeScript 7; CI runs Node 26.
+- **Breaking (`mira-everruns`):** moves from the deprecated `everruns-runtime` to the Everruns Framework (`everruns` 0.55). The `RuntimeSubject` factory now returns an `everruns::Session` instead of `(InProcessRuntime, SessionId)`, and `target_to_resolved` is replaced by `target_to_model`, which maps a provider `Target` to a live `everruns::Model`. Folded trajectories are stamped `everruns`/`0.55` and now carry the model name the session reports.
 
 ### Fixed
+
+- A cancelled or timed-out `CliSubject` case now kills its process instead of leaving the agent running, and a large `stdin_prompt` no longer deadlocks against a program that writes output while still reading.
+- A rate-limited case retries as soon as its backoff ends, instead of waiting for another provider's running case to finish.
+- Timing out a case while its request is still being sent no longer corrupts the study connection, and requests to a study that has closed its output fail instead of hanging.
+- `HostedAgent` and `mira publish` give up on a server that stops answering.
+- `skills.sh` installs the experiments reference that the skill links to.
 
 - Python and TypeScript studies preserve trial identities and seeds through execution and rescoring, preventing repeated cases from overwriting saved artifacts.
 
@@ -224,7 +232,7 @@ Public entry: [Evaluation coverage, comparisons, and grader calibration](https:/
   `Transcript`) in [`subjects.md`](docs/subjects.md), and the **scoring flow**
   (`mira-scoring.svg` — transcript surfaces → scorers → case verdict) in
   [`scorers.md`](docs/scorers.md). Indexed in
-  [`docs/README.md`](docs/README.md#diagrams).
+  [`specs/docs.md`](specs/docs.md#3-diagrams).
 - **JSONL and CSV report formats** (`--format jsonl` / `--format csv`) for
   un-aggregated, analysis-ready exports. `jsonl` writes one `RunResult` per line
   (lossless — the line-delimited dual of `json`); `csv` is long-format, one row

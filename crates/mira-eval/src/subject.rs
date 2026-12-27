@@ -200,6 +200,9 @@ impl Subject for CliSubject {
             cmd.env("MIRA_TRAJECTORY_PATH", workdir_path.join(rel));
         }
         cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+        // A cancelled or timed-out case drops this future; the agent process
+        // must die with it instead of running (and spending) unobserved.
+        cmd.kill_on_drop(true);
         cmd.stdin(if self.stdin_prompt {
             Stdio::piped()
         } else {
@@ -211,15 +214,19 @@ impl Subject for CliSubject {
             Err(e) => return Transcript::failed(format!("spawn {}: {e}", self.program)),
         };
 
-        if self.stdin_prompt
-            && let Some(mut stdin) = child.stdin.take()
-        {
+        // Feed stdin while draining stdout/stderr: a child that streams output
+        // before it has read the whole prompt would otherwise deadlock on full
+        // pipes. `stdin` is None unless `stdin_prompt` piped it.
+        let stdin = child.stdin.take();
+        let feed = async {
             use tokio::io::AsyncWriteExt;
-            let _ = stdin.write_all(prompt.as_bytes()).await;
-            let _ = stdin.shutdown().await;
-        }
-
-        let output = match child.wait_with_output().await {
+            if let Some(mut stdin) = stdin {
+                let _ = stdin.write_all(prompt.as_bytes()).await;
+                let _ = stdin.shutdown().await;
+            }
+        };
+        let (_, output) = tokio::join!(feed, child.wait_with_output());
+        let output = match output {
             Ok(o) => o,
             Err(e) => return Transcript::failed(format!("wait: {e}")),
         };
@@ -581,5 +588,41 @@ mod tests {
         let (usage, tools) = summarize_events(&events);
         assert_eq!(usage.input_tokens, 3);
         assert_eq!(tools, vec!["grep"]);
+    }
+
+    /// A child that streams output while still reading stdin must not deadlock
+    /// once both exceed the OS pipe buffer.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn cli_subject_large_stdin_prompt_does_not_deadlock() {
+        let prompt = "x".repeat(1 << 20);
+        let subject = CliSubject::new("cat").stdin_prompt();
+        let t = tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            subject.run(&Sample::new("big", prompt.clone()), &cx()),
+        )
+        .await
+        .expect("must not deadlock");
+        assert_eq!(t.final_response.len(), prompt.len());
+    }
+
+    /// Dropping the run (a `cancel` or per-case timeout) kills the process, so
+    /// an abandoned agent stops spending.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn cli_subject_dropped_run_kills_the_process() {
+        let dir = tempfile::tempdir().unwrap();
+        let marker = dir.path().join("survived");
+        let subject = CliSubject::new("sh").arg("-c").arg(format!(
+            "read _ < /dev/null; sleep 1; echo x > '{}'",
+            marker.display()
+        ));
+        let sample = Sample::new("s", "p");
+        let cx = cx();
+        let run = subject.run(&sample, &cx);
+        let timed_out = tokio::time::timeout(std::time::Duration::from_millis(200), run).await;
+        assert!(timed_out.is_err());
+        tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+        assert!(!marker.exists(), "the abandoned process kept running");
     }
 }

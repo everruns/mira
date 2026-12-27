@@ -200,7 +200,9 @@ publishable; heavy integrations are separate, optional crates.
 | `mira-eval` | lib `mira` | Core: types, traits, scorers, `subject_fn`/`CliSubject`, protocol, study, host, runner, report. | none |
 | `mira-cli` | bin `mira` | The host CLI. | none |
 | `mira-everruns` | lib | `RuntimeSubject` over the published `everruns` framework. | everruns |
-| `mira-publish-everruns` | lib | Publish a saved run to an everruns instance (host/viewer for external results) over HTTP. | reqwest |
+| `mira-judge` | lib | `LlmJudge` scorers over OpenAI and Anthropic. | reqwest |
+| `mira-publish-everruns` | lib | Publish a saved run to an everruns instance (host/viewer for external results) over HTTP; `HostedAgent` subject. | reqwest |
+| `mira-macros` | proc-macro | The `#[eval]` attribute, re-exported by `mira-eval`. | none |
 
 Like `mira-everruns`, the **publish** path is a separate integration crate
 (`mira-publish-everruns`): it maps a finished run (`RunMeta` + `RunResult`s) onto
@@ -209,7 +211,7 @@ client. It is the *producer* counterpart to `mira-everruns`'s *consumer* role:
 one publishes results out, the other drives the runtime as a subject.
 
 The core takes **no everruns dependency**; `Target` is provider-agnostic and
-`mira-everruns` maps it to an everruns `ResolvedModel`. This keeps a `cargo
+`mira-everruns` maps it to an everruns `Model`. This keeps a `cargo
 install mira-cli` and `cargo add mira-eval` cheap, and lets the polyglot
 `CliSubject` evaluate everruns CLIs with no compile-time coupling at all.
 
@@ -591,7 +593,7 @@ Renames (pre-1.0, no back-compat per AGENTS.md, clean rename, no aliases):
 `provider` stays a **field of a target**: concurrency bucketing, gating, and
 cost attribution still key on it (a harness target sets `provider="cli"` or its
 own bucket). The core stays provider-agnostic, `mira-everruns` maps a `Target`
-to a `ResolvedModel` exactly as before.
+to an everruns `Model`.
 
 ### 15.3 A: make any axis host-selectable (`--axis`)
 

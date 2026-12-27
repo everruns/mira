@@ -26,7 +26,7 @@ set -eu
 REPO="everruns/mira"
 SKILL="mira"
 # The files that make up the skill. Keep in sync with skills/mira/.
-FILES="SKILL.md references/cookbook.md references/scorers.md"
+FILES="SKILL.md references/cookbook.md references/experiments.md references/scorers.md"
 
 scope="local"
 ref="main"
