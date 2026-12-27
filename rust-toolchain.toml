@@ -1,5 +1,6 @@
 [toolchain]
-# Pinned for reproducible builds. Bump deliberately and keep the
-# dtolnay/rust-toolchain@<version> refs in .github/workflows/* in sync.
+# Tracks stable, like the dtolnay/rust-toolchain@stable refs in
+# .github/workflows/*. The minimum supported version is `rust-version` in
+# Cargo.toml, which CI's MSRV job builds with.
 channel = "stable"
 components = ["rustfmt", "clippy"]

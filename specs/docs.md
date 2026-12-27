@@ -39,6 +39,9 @@ is reachable from it, grouped by intent:
 3. **Extending**: `extensibility.md`.
 4. **Reference**: `protocol.md`.
 
+Quality and workflow guides (`evaluation-quality.md`, `diagnostics.md`,
+`features/`) sit between authoring and extending.
+
 Adding a page means adding it to `docs/README.md` (and, if user-facing, the
 README's Documentation list). Pages are topic-named, lower-kebab-case, one
 concept each; split before a page sprawls past a single sitting.
@@ -119,8 +122,9 @@ checkout), its conventions differ from the in-repo docs:
   (when to invoke) → `SKILL.md` (the overview) → bundled files under
   `skills/mira/references/` (depth, read on demand). `SKILL.md` stays skimmable,
   one concept per section; copy-paste recipes and lookup tables move to
-  `references/`. Today: `references/cookbook.md` (subject + testing recipes) and
-  `references/scorers.md` (the scorer catalog).
+  `references/`. Today: `references/cookbook.md` (subject + testing recipes),
+  `references/experiments.md` (experiment plans), and `references/scorers.md`
+  (the scorer catalog).
 - **References travel with the skill.** Bundled `references/` files use *relative*
   links (`references/cookbook.md`) and are self-contained, so they work offline
   and when the skill is copied out. They are agent-curated lookups/recipes; the
@@ -139,7 +143,8 @@ checkout), its conventions differ from the in-repo docs:
   present, else fetches from GitHub raw, so `curl -fsSL .../skills.sh | sh` works
   with only the prebuilt `mira` binary. Each run is a clean replace, so it is also
   the upgrade path. The file list lives in `skills.sh` (the `FILES` var); a file
-  added under `skills/mira/` is added there in the same PR, or it won't install.
+  added under `skills/mira/` is added there in the same PR; CI installs the skill
+  and fails if a file is missing.
 
 A change to the surfaces the skill summarises (install method, the scorer/CLI
 vocabulary, the example set, or the docs/SDK layout) updates `SKILL.md` and the

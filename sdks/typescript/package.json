@@ -40,10 +40,9 @@
     "test": "node codegen.mjs --check && tsc -p tsconfig.json && node --test tests/*.test.mjs",
     "prepublishOnly": "npm run build"
   },
-  "dependencies": {},
   "devDependencies": {
-    "@types/node": "^24.19.2",
-    "ajv": "^8.20.0",
-    "typescript": "^7.0.2"
+    "@types/node": "^26.6.12",
+    "ajv": "^8.21.0",
+    "typescript": "^7.1.2"
   }
 }

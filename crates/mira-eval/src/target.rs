@@ -8,7 +8,7 @@
 //! metadata. It carries no API keys and no provider SDK types. A
 //! [`Subject`](crate::subject::Subject) interprets it — e.g. the
 //! `mira-everruns` `RuntimeSubject` maps `provider`/`model` onto an everruns
-//! `ResolvedModel`, while a [`CliSubject`](crate::subject::CliSubject) routes on
+//! `Model`, while a [`CliSubject`](crate::subject::CliSubject) routes on
 //! the label (so a single CLI subject dispatches `yolop` vs `codex`).
 //!
 //! Availability is decided in the *study* process (where keys live): a named

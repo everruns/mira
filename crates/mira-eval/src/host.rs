@@ -53,6 +53,10 @@ pub struct HostHandle {
     /// Gates both explicit [`cancel`](HostHandle::cancel) and cancel-on-drop, so
     /// the host never sends `cancel` to a study that wouldn't understand it.
     supports_cancel: Arc<AtomicBool>,
+    /// Set by the reader task (under the `pending` lock) once the study's output
+    /// ends, so a later request fails instead of waiting for a reply that no one
+    /// is left to route.
+    closed: Arc<AtomicBool>,
 }
 
 impl HostHandle {
@@ -231,10 +235,15 @@ impl HostHandle {
     ) -> Result<serde_json::Value, RpcError> {
         let id = self.next_id.fetch_add(1, Ordering::SeqCst) + 1;
         let (tx, rx) = oneshot::channel();
-        self.pending
-            .lock()
-            .expect("pending mutex poisoned")
-            .insert(id, tx);
+        {
+            // Checked under the lock the reader sets it under, so a request can't
+            // register in the gap after the reader drained its waiters.
+            let mut pending = self.pending.lock().expect("pending mutex poisoned");
+            if self.closed.load(Ordering::Relaxed) {
+                return Err(RpcError::new("study closed the connection"));
+            }
+            pending.insert(id, tx);
+        }
 
         // The guard frees the pending slot on every exit path (including the
         // caller dropping this future), so a leaked id can't pin the reader.
@@ -252,23 +261,26 @@ impl HostHandle {
         };
         let mut line = serde_json::to_vec(&request).map_err(|e| RpcError::new(e.to_string()))?;
         line.push(b'\n');
-        {
-            let mut stdin = self.stdin.lock().await;
-            stdin
-                .write_all(&line)
-                .await
-                .map_err(|e| RpcError::new(e.to_string()))?;
-            stdin
-                .flush()
-                .await
-                .map_err(|e| RpcError::new(e.to_string()))?;
-        }
+        // Once the write starts it must finish even if the caller drops this
+        // future: half a frame on the shared pipe would corrupt the next request.
+        // So it runs on its own task, which owns the lock until the line is out.
+        let mut stdin = self.stdin.clone().lock_owned().await;
+        let write = tokio::spawn(async move {
+            stdin.write_all(&line).await?;
+            stdin.flush().await
+        });
 
-        // The request is genuinely in flight now: arm cancel-on-drop (only for a
-        // cancelable method against a study that supports it).
+        // The study will receive the request from here on: arm cancel-on-drop
+        // (only for a cancelable method against a study that supports it). The
+        // cancel line queues on the same lock, so it always follows the request.
         if cancelable && self.supports_cancel.load(Ordering::Relaxed) {
             guard.cancel = Some((self.stdin.clone(), self.next_id.clone()));
         }
+
+        write
+            .await
+            .map_err(|e| RpcError::new(e.to_string()))?
+            .map_err(|e| RpcError::new(e.to_string()))?;
 
         let out = match rx.await {
             Ok(result) => result,
@@ -398,9 +410,11 @@ impl Host {
         let on_event: Arc<std::sync::Mutex<EventCb>> =
             Arc::new(std::sync::Mutex::new(Arc::new(|_: &Notification| {})));
 
+        let closed = Arc::new(AtomicBool::new(false));
         let reader = tokio::spawn(reader_loop(
             BufReader::new(reader).lines(),
             pending.clone(),
+            closed.clone(),
             on_event.clone(),
         ));
 
@@ -411,6 +425,7 @@ impl Host {
                 pending,
                 next_id: Arc::new(AtomicU64::new(0)),
                 supports_cancel: Arc::new(AtomicBool::new(false)),
+                closed,
             },
             reader: Some(reader),
             on_event,
@@ -548,6 +563,7 @@ fn classify(line: &str) -> Inbound {
 async fn reader_loop(
     mut lines: Lines<BufReader<BoxedReader>>,
     pending: Pending,
+    closed: Arc<AtomicBool>,
     on_event: Arc<std::sync::Mutex<EventCb>>,
 ) {
     while let Ok(Some(line)) = lines.next_line().await {
@@ -590,6 +606,7 @@ async fn reader_loop(
     }
     // EOF: nothing more will arrive, so unblock every outstanding waiter.
     let mut pending = pending.lock().expect("pending mutex poisoned");
+    closed.store(true, Ordering::Relaxed);
     for (_, tx) in pending.drain() {
         let _ = tx.send(Err(RpcError::new("study closed the connection")));
     }
@@ -646,5 +663,53 @@ mod tests {
         assert!(pending.lock().unwrap().contains_key(&1));
         drop(pending);
         assert!(rx.await.is_err(), "waiter must not have been completed");
+    }
+
+    #[tokio::test]
+    async fn dropping_a_request_mid_write_never_leaves_a_partial_frame() {
+        // A pipe far smaller than the frame, so the write blocks part-way.
+        let (writer, study) = tokio::io::duplex(16);
+        let (_out, reader) = tokio::io::duplex(16);
+        let host = Host::connect(reader, writer);
+        let handle = host.handle();
+        let big = "x".repeat(4096);
+        let abandoned = tokio::time::timeout(
+            std::time::Duration::from_millis(20),
+            handle.request("score", serde_json::json!({ "big": big }), true),
+        );
+        assert!(abandoned.await.is_err());
+
+        let next = tokio::spawn(async move {
+            let _ = handle.request("list", serde_json::Value::Null, false).await;
+        });
+        let mut lines = BufReader::new(study).lines();
+        for method in ["score", "list"] {
+            let line = tokio::time::timeout(std::time::Duration::from_secs(5), lines.next_line())
+                .await
+                .expect("frame arrives")
+                .unwrap()
+                .unwrap();
+            let request: Request = serde_json::from_str(&line).expect("whole frame");
+            assert_eq!(request.method, method);
+        }
+        next.abort();
+    }
+
+    #[tokio::test]
+    async fn request_after_the_study_closed_its_output_fails_instead_of_hanging() {
+        let (writer, _study_in) = tokio::io::duplex(1024);
+        let (study_out, reader) = tokio::io::duplex(1024);
+        let mut host = Host::connect(reader, writer);
+        drop(study_out);
+        host.reader.take().unwrap().await.unwrap();
+        let result = tokio::time::timeout(std::time::Duration::from_secs(2), host.list())
+            .await
+            .expect("must not hang");
+        assert!(
+            result
+                .unwrap_err()
+                .message
+                .contains("closed the connection")
+        );
     }
 }

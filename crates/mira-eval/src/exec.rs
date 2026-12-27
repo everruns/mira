@@ -219,13 +219,15 @@ impl Limiter {
         }
     }
 
-    /// Earliest instant any still-pending provider leaves its backoff window.
-    /// Used to sleep when every pending case is blocked only by backoff.
-    fn earliest_ready(&self, pending: &VecDeque<(CaseSpec, u32)>) -> Option<Instant> {
+    /// Earliest instant after `now` at which a still-pending provider leaves its
+    /// backoff window. Providers past their window are blocked by a concurrency
+    /// limit instead, which a finishing case (not a timer) releases.
+    fn earliest_ready(&self, pending: &VecDeque<(CaseSpec, u32)>, now: Instant) -> Option<Instant> {
         pending
             .iter()
             .filter_map(|(c, _)| self.providers.get(&c.provider))
             .filter_map(|s| s.backoff_until)
+            .filter(|t| *t > now)
             .min()
     }
 }
@@ -351,23 +353,21 @@ pub async fn run_cases<F, Fut>(
             inflight.insert(id, (task_case, attempts));
         }
 
-        if tasks.is_empty() {
-            if pending.is_empty() {
-                break;
-            }
-            // Everything left is blocked by a backoff window; wait it out.
-            match limiter.earliest_ready(&pending) {
-                Some(t) => {
-                    tokio::time::sleep_until(t.into()).await;
-                    continue;
-                }
-                // No backoff and still can't start ⇒ would spin; bail defensively.
-                None => break,
-            }
+        if tasks.is_empty() && pending.is_empty() {
+            break;
         }
 
-        let Some(joined) = tasks.join_next_with_id().await else {
-            continue;
+        // Wake on whichever comes first: a case finishing, or a backoff window
+        // expiring. Waiting on the join alone would hold a re-queued case behind
+        // an unrelated provider's long-running one.
+        let ready = limiter.earliest_ready(&pending, Instant::now());
+        let joined = tokio::select! {
+            Some(joined) = tasks.join_next_with_id() => joined,
+            _ = tokio::time::sleep_until(ready.unwrap_or_else(Instant::now).into()),
+                if ready.is_some() => continue,
+            // Nothing in flight and no window left to wait out: it expired since
+            // the dispatch pass above, so go round again.
+            else => continue,
         };
         // Map the task back to its case either way, so the limiter's in-flight
         // counts are always released — even when the case's future panicked.
@@ -733,6 +733,36 @@ mod tests {
         assert_eq!(results.len(), 1);
         assert!(!results[0].passed);
         assert!(results[0].transcript.error.is_some());
+    }
+
+    /// A provider's backoff expiring must wake the scheduler even while another
+    /// provider's slow case is still in flight.
+    #[tokio::test]
+    async fn backoff_expiry_does_not_wait_for_an_unrelated_slow_case() {
+        let cfg = Concurrency {
+            base_backoff: Duration::from_millis(1),
+            ..Concurrency::new(4)
+        };
+        let limited = Arc::new(AtomicUsize::new(0));
+        let mut order = Vec::new();
+        run_cases(
+            vec![case("openai", "slow"), case("anthropic", "limited")],
+            &cfg,
+            move |c| {
+                let limited = limited.clone();
+                async move {
+                    if c.sample == "slow" {
+                        tokio::time::sleep(Duration::from_millis(500)).await;
+                    } else if limited.fetch_add(1, Ordering::SeqCst) == 0 {
+                        return Err(RpcError::new("HTTP 429 rate limit"));
+                    }
+                    Ok(ok_result(&c))
+                }
+            },
+            |c, _| order.push(c.sample.clone()),
+        )
+        .await;
+        assert_eq!(order, ["limited", "slow"]);
     }
 
     /// A case that outruns its per-case timeout is given up on: recorded once as a

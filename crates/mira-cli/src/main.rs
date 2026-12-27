@@ -664,14 +664,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     let info = host.initialize("mira-cli").await?;
-    if let Ok(expected) = std::env::var("MIRA_EXPERIMENT_STUDY") {
-        if info.study != expected {
-            return Err(format!(
-                "experiment expected study `{expected}`, but launcher initialized `{}`",
-                info.study
-            )
-            .into());
-        }
+    if let Ok(expected) = std::env::var("MIRA_EXPERIMENT_STUDY")
+        && info.study != expected
+    {
+        return Err(format!(
+            "experiment expected study `{expected}`, but launcher initialized `{}`",
+            info.study
+        )
+        .into());
     }
     eprintln!(
         "study {} · protocol {} · {} evals",

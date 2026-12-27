@@ -364,10 +364,10 @@ fn evaluate_rule(rule: &Rule, results: &[RunResult]) -> RuleResult {
         ("pass rate", out.pass_rate, rule.min_pass_rate),
         ("mean score", out.mean_score, rule.min_score),
     ] {
-        if let Some(min) = min {
-            if actual.is_some_and(|v| v < min) {
-                out.failures.push(format!("{label} below {min}"));
-            }
+        if let Some(min) = min
+            && actual.is_some_and(|v| v < min)
+        {
+            out.failures.push(format!("{label} below {min}"));
         }
     }
     if rule

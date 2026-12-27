@@ -471,7 +471,7 @@ fn split_target(label: &str) -> (String, String) {
 /// sending a payload — evals are an optional everruns feature.
 pub async fn preflight(target: &EverrunsTarget) -> Result<Preflight> {
     let url = format!("{}/v1/platform/evals/import/preflight", target.base_url);
-    let resp = authed(reqwest::Client::new().get(&url), target)
+    let resp = authed(http_client().get(&url), target)
         .send()
         .await
         .context("preflight request to everruns failed")?;
@@ -543,7 +543,7 @@ async fn send_import(target: &EverrunsTarget, payload: &ImportRequest) -> Result
     }
 
     let url = format!("{}/v1/platform/evals/import", target.base_url);
-    let resp = authed(reqwest::Client::new().post(&url), target)
+    let resp = authed(http_client().post(&url), target)
         .json(payload)
         .send()
         .await
@@ -561,6 +561,15 @@ async fn send_import(target: &EverrunsTarget, payload: &ImportRequest) -> Result
         evals,
         cases,
     })
+}
+
+/// Bounded, so an unresponsive instance fails the publish instead of hanging it.
+fn http_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .timeout(std::time::Duration::from_secs(120))
+        .build()
+        .unwrap_or_default()
 }
 
 fn authed(req: reqwest::RequestBuilder, target: &EverrunsTarget) -> reqwest::RequestBuilder {

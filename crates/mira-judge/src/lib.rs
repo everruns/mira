@@ -371,10 +371,10 @@ impl LlmJudge {
             for item in items {
                 if let Some(content) = item["content"].as_array() {
                     for c in content {
-                        if c["type"] == "output_text" {
-                            if let Some(t) = c["text"].as_str() {
-                                text.push_str(t);
-                            }
+                        if c["type"] == "output_text"
+                            && let Some(t) = c["text"].as_str()
+                        {
+                            text.push_str(t);
                         }
                     }
                 }
@@ -405,10 +405,10 @@ impl LlmJudge {
         let mut text = String::new();
         if let Some(blocks) = v["content"].as_array() {
             for b in blocks {
-                if b["type"] == "text" {
-                    if let Some(t) = b["text"].as_str() {
-                        text.push_str(t);
-                    }
+                if b["type"] == "text"
+                    && let Some(t) = b["text"].as_str()
+                {
+                    text.push_str(t);
                 }
             }
         }

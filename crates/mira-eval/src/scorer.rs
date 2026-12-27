@@ -667,12 +667,10 @@ impl Scorer for Combinator {
                 values.push((sc.value, sc.pass));
             }
         }
-        if unreported {
-            if let Some(usage) = &mut grading {
-                usage.cost_usd = None;
-                usage.input_tokens = None;
-                usage.output_tokens = None;
-            }
+        if unreported && let Some(usage) = &mut grading {
+            usage.cost_usd = None;
+            usage.input_tokens = None;
+            usage.output_tokens = None;
         }
         let reason = reasons.join(", ");
         if values.is_empty() {

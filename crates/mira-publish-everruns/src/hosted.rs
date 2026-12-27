@@ -98,7 +98,8 @@ impl HostedAgent {
         self
     }
 
-    /// Longest wait for one turn (default five minutes).
+    /// Longest wait for one turn (default five minutes). Also bounds each HTTP
+    /// request, so a server that stops answering cannot hang the case.
     pub fn turn_timeout(mut self, timeout: Duration) -> Self {
         self.turn_timeout = timeout;
         self
@@ -122,6 +123,7 @@ impl HostedAgent {
         let resp = self
             .client
             .post(&url)
+            .timeout(self.turn_timeout)
             .bearer_auth(&self.credential)
             .json(&body)
             .send()
@@ -135,6 +137,7 @@ impl HostedAgent {
         let resp = self
             .client
             .get(&url)
+            .timeout(self.turn_timeout)
             .bearer_auth(&self.credential)
             .send()
             .await
@@ -544,5 +547,19 @@ mod tests {
             agent.routes.get("openai/gpt-6.1-sol").map(String::as_str),
             Some("https://x/api/v1/channels/b")
         );
+    }
+
+    #[tokio::test]
+    async fn a_server_that_never_answers_is_an_infrastructure_error() {
+        // Accepts the connection (via the backlog) but never replies.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let agent = HostedAgent::new(url, "evr_ak_test").turn_timeout(Duration::from_millis(100));
+        let sample = Sample::new("x", "hi");
+        let cx = cx();
+        let t = tokio::time::timeout(Duration::from_secs(5), agent.run(&sample, &cx))
+            .await
+            .expect("must not hang");
+        assert_eq!(t.error_kind, mira::ErrorKind::Infra);
     }
 }

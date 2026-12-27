@@ -11,7 +11,7 @@ for multi-turn, tool-using, long-running agent trajectories.**
 [![crates.io](https://img.shields.io/crates/v/mira-eval.svg)](https://crates.io/crates/mira-eval)
 [![docs.rs](https://img.shields.io/docsrs/mira-eval)](https://docs.rs/mira-eval)
 [![Crates.io downloads](https://img.shields.io/crates/d/mira-eval.svg)](https://crates.io/crates/mira-eval)
-[![MSRV](https://img.shields.io/badge/MSRV-1.85-blue.svg)](rust-toolchain.toml)
+[![MSRV](https://img.shields.io/badge/MSRV-1.88-blue.svg)](Cargo.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Part of the [Everruns](https://everruns.com/projects/) community ecosystem.

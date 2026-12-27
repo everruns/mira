@@ -54,7 +54,7 @@ use mira::{ErrorKind, RunCx, Sample, Subject, Target, Transcript};
 /// The `everruns` version line this adapter is built against — stamped as
 /// `agent.version` on folded trajectories. Kept in lockstep with the
 /// workspace's `everruns` dependency pin (a test asserts this).
-const EVERRUNS_VERSION: &str = "0.53";
+const EVERRUNS_VERSION: &str = "0.55";
 
 /// Builds a fresh session for a given matrix case. The embedder owns
 /// agent/provider/capability/tool wiring here — Mira stays agnostic to it.

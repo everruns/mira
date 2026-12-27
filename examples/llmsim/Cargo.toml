@@ -2,7 +2,8 @@
 name = "mira-example-llmsim"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
+# Follows the everruns crates, which need a newer Rust than the workspace.
+rust-version = "1.100"
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
